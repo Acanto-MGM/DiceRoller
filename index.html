@@ -5,42 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sorteador de Dados RPG</title>
 <style>
-  :root { --bg:#1e1b2e; --card:#2a2640; --hover:#363054; --acc:#c9a227; --txt:#f1ece0; --muted:#9e98b5; --crit:#4caf50; --fail:#e74c3c; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; padding:16px; }
-  h1 { text-align:center; color:var(--acc); margin:8px 0 20px; }
+  :root {
+    --bg:#f4f1ea; --card:#ffffff; --hover:#f0ebe0; --acc:#b8860b; --txt:#2a2238; --muted:#6b6478; --crit:#2e7d32; --fail:#c62828; --shadow:rgba(0,0,0,.08);
+  }
+  :root[data-theme="dark"] {
+    --bg:#1e1b2e; --card:#2a2640; --hover:#363054; --acc:#c9a227; --txt:#f1ece0; --muted:#9e98b5; --crit:#4caf50; --fail:#e74c3c; --shadow:rgba(0,0,0,.4);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#1e1b2e; --card:#2a2640; --hover:#363054; --acc:#c9a227; --txt:#f1ece0; --muted:#9e98b5; --crit:#4caf50; --fail:#e74c3c; --shadow:rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; padding:16px; transition:background .3s, color .3s; }
   .wrap { max-width:720px; margin:0 auto; }
-  .dice { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:12px; }
-  .die { background:var(--card); border:2px solid var(--acc); color:var(--txt); padding:18px 8px; border-radius:12px; font-size:1.1rem; font-weight:bold; cursor:pointer; transition:background .15s, transform .1s; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  h1 { color:var(--acc); margin:0; font-size:1.6rem; }
+  .icon-btn { background:var(--card); color:var(--txt); border:1px solid var(--acc); border-radius:10px; width:42px; height:42px; font-size:1.2rem; cursor:pointer; box-shadow:0 2px 6px var(--shadow); }
+
+  .dice { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:12px; }
+  .die { background:var(--card); border:2px solid var(--acc); color:var(--txt); padding:12px 8px 10px; border-radius:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; box-shadow:0 2px 6px var(--shadow); transition:background .15s, transform .15s; }
   .die:hover { background:var(--hover); }
-  .die:active { transform:scale(.96); }
-  .die small { display:block; color:var(--muted); font-weight:normal; font-size:.8rem; margin-top:4px; }
+  .die:active { transform:scale(.95); }
+  .die svg { width:56px; height:56px; }
+  .die .lbl { font-weight:bold; font-size:1rem; }
+  .die.rolling svg { animation: spin .6s ease-in-out; }
+  @keyframes spin { 0%{transform:rotate(0) scale(1)} 40%{transform:rotate(200deg) scale(1.25)} 70%{transform:rotate(330deg) scale(.95)} 100%{transform:rotate(360deg) scale(1)} }
+
   .controls { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; margin:24px 0 8px; }
   .controls label { color:var(--muted); font-size:.95rem; }
   .controls input { width:70px; padding:8px; border-radius:8px; border:1px solid var(--acc); background:var(--card); color:var(--txt); text-align:center; font-size:1rem; }
   .stepper button { background:var(--card); color:var(--txt); border:1px solid var(--acc); width:36px; height:36px; border-radius:8px; font-size:1.2rem; cursor:pointer; }
-  .result { text-align:center; margin-top:20px; background:var(--card); border-radius:16px; padding:20px; min-height:180px; }
+
+  .result { text-align:center; margin-top:20px; background:var(--card); border-radius:16px; padding:20px; min-height:180px; box-shadow:0 2px 8px var(--shadow); }
   #total { font-size:4.5rem; font-weight:bold; color:var(--acc); line-height:1.1; }
   #total.crit { color:var(--crit); }
   #total.fail { color:var(--fail); }
+  #total.pop { animation: pop .4s ease-out; }
+  @keyframes pop { 0%{transform:scale(.6);opacity:0} 100%{transform:scale(1);opacity:1} }
   #detail { color:var(--muted); margin-top:8px; min-height:1.4em; }
   .rolls { margin-top:10px; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
   .rolls span { background:var(--bg); border-radius:6px; padding:4px 10px; font-weight:bold; }
-  .history { margin-top:24px; background:var(--card); border-radius:16px; padding:16px; }
+
+  .history { margin-top:24px; background:var(--card); border-radius:16px; padding:16px; box-shadow:0 2px 8px var(--shadow); }
   .history-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
   .history h2 { font-size:1.1rem; margin:0; color:var(--acc); }
   .history button { background:none; border:1px solid var(--muted); color:var(--muted); border-radius:6px; padding:4px 10px; cursor:pointer; }
   #log { list-style:none; padding:0; margin:0; max-height:280px; overflow-y:auto; }
-  #log li { padding:6px 0; border-bottom:1px solid var(--bg); color:var(--txt); font-size:.95rem; }
+  #log li { padding:6px 0; border-bottom:1px solid var(--hover); font-size:.95rem; }
   #log li em { color:var(--muted); font-style:normal; }
+
   #status { text-align:center; font-size:.8rem; color:var(--muted); margin-top:12px; }
-  .shake { animation: shake .3s; }
-  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🎲 Sorteador de Dados RPG</h1>
+  <header>
+    <h1>🎲 Sorteador de Dados RPG</h1>
+    <div style="display:flex; gap:8px;">
+      <button class="icon-btn" id="sound" title="Silenciar/ativar som">🔊</button>
+      <button class="icon-btn" id="theme" title="Trocar tema">🌙</button>
+    </div>
+  </header>
 
   <div class="dice" id="dice"></div>
 
@@ -89,7 +115,6 @@
   const app = initializeApp(firebaseConfig);
   const db = getDatabase(app);
   const rolagensRef = ref(db, "rolagens");
-  const SIDES = [4, 6, 8, 10, 12, 20];
 
   const diceEl = document.getElementById('dice');
   const totalEl = document.getElementById('total');
@@ -99,13 +124,78 @@
   const qtyEl = document.getElementById('qty');
   const modEl = document.getElementById('mod');
   const statusEl = document.getElementById('status');
+  const themeBtn = document.getElementById('theme');
+  const soundBtn = document.getElementById('sound');
 
+  // ---------- Tema ----------
+  function applyTheme(t) {
+    if (t) document.documentElement.setAttribute('data-theme', t);
+    else document.documentElement.removeAttribute('data-theme');
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+      (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    themeBtn.textContent = dark ? '☀️' : '🌙';
+  }
+  themeBtn.onclick = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
+      (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
+    const next = isDark ? 'light' : 'dark';
+    localStorage.setItem('tema', next);
+    applyTheme(next);
+  };
+  applyTheme(localStorage.getItem('tema'));
+
+  // ---------- Som ----------
+  let somAtivo = localStorage.getItem('som') !== 'off';
+  function atualizaSom() { soundBtn.textContent = somAtivo ? '🔊' : '🔇'; }
+  soundBtn.onclick = () => {
+    somAtivo = !somAtivo;
+    localStorage.setItem('som', somAtivo ? 'on' : 'off');
+    atualizaSom();
+  };
+  atualizaSom();
+
+  let audioCtx = null;
+  function tocaSom() {
+    if (!somAtivo) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = audioCtx.currentTime;
+      for (let i = 0; i < 6; i++) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = 400 + Math.random() * 500;
+        gain.gain.setValueAtTime(0.15, t0 + i * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.05 + 0.05);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t0 + i * 0.05);
+        osc.stop(t0 + i * 0.05 + 0.06);
+      }
+    } catch (e) { /* navegador sem áudio */ }
+  }
+
+  // ---------- Ícones SVG ----------
+  const shapes = {
+    4:  { pts: "50,8 92,88 8,88", tag: "d4" },
+    6:  { pts: "12,12 88,12 88,88 12,88", tag: "d6" },
+    8:  { pts: "50,4 94,50 50,96 6,50", tag: "d8" },
+    10: { pts: "50,4 92,36 76,92 24,92 8,36", tag: "d10" },
+    12: { pts: "50,4 93,32 76,88 24,88 7,32", tag: "d12" },
+    20: { pts: "50,4 90,27 90,73 50,96 10,73 10,27", tag: "d20" }
+  };
+  function iconeSVG(s) {
+    const sh = shapes[s];
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">
+      <polygon points="${sh.pts}" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  // ---------- Rolagem ----------
   function randomInt(n) {
     const arr = new Uint32Array(1);
     crypto.getRandomValues(arr);
     return (arr[0] % n) + 1;
   }
-
   function getQty() {
     let q = parseInt(qtyEl.value, 10);
     if (isNaN(q) || q < 1) q = 1;
@@ -113,13 +203,12 @@
     qtyEl.value = q;
     return q;
   }
-
   function getMod() {
     const m = parseInt(modEl.value, 10);
     return isNaN(m) ? 0 : m;
   }
 
-  function roll(sides) {
+  function roll(sides, botao) {
     const qty = getQty();
     const mod = getMod();
     const rolls = [];
@@ -128,32 +217,35 @@
     const total = sum + mod;
     const label = qty + 'd' + sides + (mod ? (mod > 0 ? '+' + mod : mod) : '');
 
-    // Mostra localmente
-    totalEl.textContent = total;
-    totalEl.className = '';
-    if (sides === 20 && qty === 1) {
-      if (rolls[0] === 20) totalEl.classList.add('crit');
-      if (rolls[0] === 1) totalEl.classList.add('fail');
-    }
-    detailEl.textContent = label + (qty > 1 || mod ? ' = ' + sum + (mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) : '') : '');
-    rollsEl.innerHTML = '';
-    if (qty > 1) {
-      rolls.forEach(r => {
-        const s = document.createElement('span');
-        s.textContent = r;
-        rollsEl.appendChild(s);
-      });
-    }
-    totalEl.classList.remove('shake');
-    void totalEl.offsetWidth;
-    totalEl.classList.add('shake');
+    // animação do dado
+    botao.classList.remove('rolling');
+    void botao.offsetWidth;
+    botao.classList.add('rolling');
+    tocaSom();
 
-    // Envia para o Firebase, para toda a mesa ver
-    push(rolagensRef, {
-      label, total, rolls, criado: Date.now()
-    }).catch(err => {
-      statusEl.textContent = 'Erro ao salvar: ' + err.message;
-    });
+    // resultado (aparece após a animação)
+    setTimeout(() => {
+      totalEl.textContent = total;
+      totalEl.className = '';
+      void totalEl.offsetWidth;
+      totalEl.classList.add('pop');
+      if (sides === 20 && qty === 1) {
+        if (rolls[0] === 20) totalEl.classList.add('crit');
+        if (rolls[0] === 1) totalEl.classList.add('fail');
+      }
+      detailEl.textContent = label + (qty > 1 || mod ? ' = ' + sum + (mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) : '') : '');
+      rollsEl.innerHTML = '';
+      if (qty > 1) {
+        rolls.forEach(r => {
+          const s = document.createElement('span');
+          s.textContent = r;
+          rollsEl.appendChild(s);
+        });
+      }
+    }, 300);
+
+    push(rolagensRef, { label, total, rolls, criado: Date.now() })
+      .catch(err => { statusEl.textContent = 'Erro ao salvar: ' + err.message; });
   }
 
   function addLogItem(h) {
@@ -168,7 +260,6 @@
     while (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
   }
 
-  // Escuta novas rolagens em tempo real (últimas 30)
   onChildAdded(query(rolagensRef, limitToLast(30)), snap => {
     addLogItem(snap.val());
     statusEl.textContent = 'Conectado: histórico ao vivo';
@@ -176,18 +267,18 @@
     statusEl.textContent = 'Erro de conexão: ' + err.message;
   });
 
-  SIDES.forEach(s => {
+  // ---------- Botões ----------
+  Object.keys(shapes).map(Number).forEach(s => {
     const b = document.createElement('button');
     b.className = 'die';
-    b.innerHTML = 'd' + s + '<small>rolar</small>';
-    b.addEventListener('click', () => roll(s));
+    b.innerHTML = iconeSVG(s) + '<span class="lbl">d' + s + '</span>';
+    b.addEventListener('click', () => roll(s, b));
     diceEl.appendChild(b);
   });
 
   document.getElementById('minus').onclick = () => { qtyEl.value = getQty() - 1 || 1; getQty(); };
   document.getElementById('plus').onclick = () => { qtyEl.value = getQty() + 1; getQty(); };
 
-  // Limpar: apaga o histórico de todos
   document.getElementById('clear').onclick = () => {
     if (confirm('Apagar o histórico para toda a mesa?')) {
       remove(rolagensRef).then(() => { logEl.innerHTML = ''; });
