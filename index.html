@@ -33,6 +33,7 @@
   #log { list-style:none; padding:0; margin:0; max-height:280px; overflow-y:auto; }
   #log li { padding:6px 0; border-bottom:1px solid var(--bg); color:var(--txt); font-size:.95rem; }
   #log li em { color:var(--muted); font-style:normal; }
+  #status { text-align:center; font-size:.8rem; color:var(--muted); margin-top:12px; }
   .shake { animation: shake .3s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
 </style>
@@ -62,15 +63,34 @@
 
   <div class="history">
     <div class="history-head">
-      <h2>Histórico</h2>
+      <h2>Histórico da mesa</h2>
       <button id="clear">Limpar</button>
     </div>
     <ul id="log"></ul>
   </div>
+
+  <div id="status">Conectando...</div>
 </div>
 
-<script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getDatabase, ref, push, onChildAdded, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyA4uG3pKr61fY86NjQVaYYHuk8WIYLEBrI",
+    authDomain: "sorteador-rpg.firebaseapp.com",
+    databaseURL: "https://sorteador-rpg-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "sorteador-rpg",
+    storageBucket: "sorteador-rpg.firebasestorage.app",
+    messagingSenderId: "458325312164",
+    appId: "1:458325312164:web:b27ddbf6a0e636759e5c31"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+  const rolagensRef = ref(db, "rolagens");
   const SIDES = [4, 6, 8, 10, 12, 20];
+
   const diceEl = document.getElementById('dice');
   const totalEl = document.getElementById('total');
   const detailEl = document.getElementById('detail');
@@ -78,15 +98,12 @@
   const logEl = document.getElementById('log');
   const qtyEl = document.getElementById('qty');
   const modEl = document.getElementById('mod');
-  const history = [];
+  const statusEl = document.getElementById('status');
 
   function randomInt(n) {
-    if (window.crypto && crypto.getRandomValues) {
-      const arr = new Uint32Array(1);
-      crypto.getRandomValues(arr);
-      return (arr[0] % n) + 1;
-    }
-    return Math.floor(Math.random() * n) + 1;
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return (arr[0] % n) + 1;
   }
 
   function getQty() {
@@ -109,18 +126,16 @@
     for (let i = 0; i < qty; i++) rolls.push(randomInt(sides));
     const sum = rolls.reduce((a, b) => a + b, 0);
     const total = sum + mod;
-
     const label = qty + 'd' + sides + (mod ? (mod > 0 ? '+' + mod : mod) : '');
 
+    // Mostra localmente
     totalEl.textContent = total;
     totalEl.className = '';
     if (sides === 20 && qty === 1) {
       if (rolls[0] === 20) totalEl.classList.add('crit');
       if (rolls[0] === 1) totalEl.classList.add('fail');
     }
-
     detailEl.textContent = label + (qty > 1 || mod ? ' = ' + sum + (mod ? (mod > 0 ? ' + ' : ' − ') + Math.abs(mod) : '') : '');
-
     rollsEl.innerHTML = '';
     if (qty > 1) {
       rolls.forEach(r => {
@@ -129,29 +144,37 @@
         rollsEl.appendChild(s);
       });
     }
-
     totalEl.classList.remove('shake');
     void totalEl.offsetWidth;
     totalEl.classList.add('shake');
 
-    history.unshift({ label, total, rolls });
-    if (history.length > 30) history.pop();
-    renderLog();
-  }
-
-  function renderLog() {
-    logEl.innerHTML = '';
-    history.forEach(h => {
-      const li = document.createElement('li');
-      const strong = document.createElement('strong');
-      strong.textContent = h.total;
-      const em = document.createElement('em');
-      em.textContent = '  ' + h.label + (h.rolls.length > 1 ? '  [' + h.rolls.join(', ') + ']' : '');
-      li.appendChild(strong);
-      li.appendChild(em);
-      logEl.appendChild(li);
+    // Envia para o Firebase, para toda a mesa ver
+    push(rolagensRef, {
+      label, total, rolls, criado: Date.now()
+    }).catch(err => {
+      statusEl.textContent = 'Erro ao salvar: ' + err.message;
     });
   }
+
+  function addLogItem(h) {
+    const li = document.createElement('li');
+    const strong = document.createElement('strong');
+    strong.textContent = h.total;
+    const em = document.createElement('em');
+    em.textContent = '  ' + h.label + (h.rolls && h.rolls.length > 1 ? '  [' + h.rolls.join(', ') + ']' : '');
+    li.appendChild(strong);
+    li.appendChild(em);
+    logEl.prepend(li);
+    while (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
+  }
+
+  // Escuta novas rolagens em tempo real (últimas 30)
+  onChildAdded(query(rolagensRef, limitToLast(30)), snap => {
+    addLogItem(snap.val());
+    statusEl.textContent = 'Conectado: histórico ao vivo';
+  }, err => {
+    statusEl.textContent = 'Erro de conexão: ' + err.message;
+  });
 
   SIDES.forEach(s => {
     const b = document.createElement('button');
@@ -163,7 +186,13 @@
 
   document.getElementById('minus').onclick = () => { qtyEl.value = getQty() - 1 || 1; getQty(); };
   document.getElementById('plus').onclick = () => { qtyEl.value = getQty() + 1; getQty(); };
-  document.getElementById('clear').onclick = () => { history.length = 0; renderLog(); };
+
+  // Limpar: apaga o histórico de todos
+  document.getElementById('clear').onclick = () => {
+    if (confirm('Apagar o histórico para toda a mesa?')) {
+      remove(rolagensRef).then(() => { logEl.innerHTML = ''; });
+    }
+  };
 </script>
 </body>
 </html>
