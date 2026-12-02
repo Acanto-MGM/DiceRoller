@@ -19,9 +19,13 @@
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; padding:16px; transition:background .3s, color .3s; }
   .wrap { max-width:720px; margin:0 auto; }
-  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap; }
   h1 { color:var(--acc); margin:0; font-size:1.6rem; }
   .icon-btn { background:var(--card); color:var(--txt); border:1px solid var(--acc); border-radius:10px; width:42px; height:42px; font-size:1.2rem; cursor:pointer; box-shadow:0 2px 6px var(--shadow); }
+
+  .nome-box { display:flex; align-items:center; gap:8px; margin:0 0 16px; }
+  .nome-box label { color:var(--muted); font-size:.95rem; white-space:nowrap; }
+  .nome-box input { flex:1; padding:8px; border-radius:8px; border:1px solid var(--acc); background:var(--card); color:var(--txt); font-size:1rem; }
 
   .dice { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:12px; }
   .die { background:var(--card); border:2px solid var(--acc); color:var(--txt); padding:12px 8px 10px; border-radius:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; box-shadow:0 2px 6px var(--shadow); transition:background .15s, transform .15s; }
@@ -54,6 +58,7 @@
   #log { list-style:none; padding:0; margin:0; max-height:280px; overflow-y:auto; }
   #log li { padding:6px 0; border-bottom:1px solid var(--hover); font-size:.95rem; }
   #log li em { color:var(--muted); font-style:normal; }
+  #log li strong.jogador { color:var(--acc); }
 
   #status { text-align:center; font-size:.8rem; color:var(--muted); margin-top:12px; }
 </style>
@@ -67,6 +72,11 @@
       <button class="icon-btn" id="theme" title="Trocar tema">🌙</button>
     </div>
   </header>
+
+  <div class="nome-box">
+    <label for="nome">Seu nome:</label>
+    <input id="nome" type="text" maxlength="20" placeholder="Digite seu nome">
+  </div>
 
   <div class="dice" id="dice"></div>
 
@@ -126,19 +136,27 @@
   const statusEl = document.getElementById('status');
   const themeBtn = document.getElementById('theme');
   const soundBtn = document.getElementById('sound');
+  const nomeEl = document.getElementById('nome');
+
+  // ---------- Nome do jogador ----------
+  nomeEl.value = localStorage.getItem('nomeJogador') || '';
+  nomeEl.addEventListener('change', () => {
+    localStorage.setItem('nomeJogador', nomeEl.value.trim());
+  });
 
   // ---------- Tema ----------
+  function isDarkAtual() {
+    const t = document.documentElement.getAttribute('data-theme');
+    if (t) return t === 'dark';
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  }
   function applyTheme(t) {
     if (t) document.documentElement.setAttribute('data-theme', t);
     else document.documentElement.removeAttribute('data-theme');
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark' ||
-      (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-    themeBtn.textContent = dark ? '☀️' : '🌙';
+    themeBtn.textContent = isDarkAtual() ? '☀️' : '🌙';
   }
   themeBtn.onclick = () => {
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark' ||
-      (!document.documentElement.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-    const next = isDark ? 'light' : 'dark';
+    const next = isDarkAtual() ? 'light' : 'dark';
     localStorage.setItem('tema', next);
     applyTheme(next);
   };
@@ -176,17 +194,16 @@
 
   // ---------- Ícones SVG ----------
   const shapes = {
-    4:  { pts: "50,8 92,88 8,88", tag: "d4" },
-    6:  { pts: "12,12 88,12 88,88 12,88", tag: "d6" },
-    8:  { pts: "50,4 94,50 50,96 6,50", tag: "d8" },
-    10: { pts: "50,4 92,36 76,92 24,92 8,36", tag: "d10" },
-    12: { pts: "50,4 93,32 76,88 24,88 7,32", tag: "d12" },
-    20: { pts: "50,4 90,27 90,73 50,96 10,73 10,27", tag: "d20" }
+    4:  { pts: "50,8 92,88 8,88" },
+    6:  { pts: "12,12 88,12 88,88 12,88" },
+    8:  { pts: "50,4 94,50 50,96 6,50" },
+    10: { pts: "50,4 92,36 76,92 24,92 8,36" },
+    12: { pts: "50,4 93,32 76,88 24,88 7,32" },
+    20: { pts: "50,4 90,27 90,73 50,96 10,73 10,27" }
   };
   function iconeSVG(s) {
-    const sh = shapes[s];
     return `<svg viewBox="0 0 100 100" aria-hidden="true">
-      <polygon points="${sh.pts}" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+      <polygon points="${shapes[s].pts}" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
     </svg>`;
   }
 
@@ -217,13 +234,11 @@
     const total = sum + mod;
     const label = qty + 'd' + sides + (mod ? (mod > 0 ? '+' + mod : mod) : '');
 
-    // animação do dado
     botao.classList.remove('rolling');
     void botao.offsetWidth;
     botao.classList.add('rolling');
     tocaSom();
 
-    // resultado (aparece após a animação)
     setTimeout(() => {
       totalEl.textContent = total;
       totalEl.className = '';
@@ -244,17 +259,26 @@
       }
     }, 300);
 
-    push(rolagensRef, { label, total, rolls, criado: Date.now() })
+    const nomeDigitado = nomeEl.value.trim();
+    const jogador = nomeDigitado || 'Anônimo';
+    localStorage.setItem('nomeJogador', nomeDigitado);
+
+    push(rolagensRef, { jogador, label, total, rolls, criado: Date.now() })
       .catch(err => { statusEl.textContent = 'Erro ao salvar: ' + err.message; });
   }
 
   function addLogItem(h) {
     const li = document.createElement('li');
-    const strong = document.createElement('strong');
-    strong.textContent = h.total;
+    const quem = document.createElement('strong');
+    quem.className = 'jogador';
+    quem.textContent = (h.jogador || 'Anônimo') + ':';
+    const total = document.createElement('strong');
+    total.textContent = h.total;
     const em = document.createElement('em');
     em.textContent = '  ' + h.label + (h.rolls && h.rolls.length > 1 ? '  [' + h.rolls.join(', ') + ']' : '');
-    li.appendChild(strong);
+    li.appendChild(quem);
+    li.appendChild(document.createTextNode(' '));
+    li.appendChild(total);
     li.appendChild(em);
     logEl.prepend(li);
     while (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
