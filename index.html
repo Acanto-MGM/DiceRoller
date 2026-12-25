@@ -110,7 +110,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getDatabase, ref, push, onChildAdded, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+  import { getDatabase, ref, push, onChildAdded, onChildRemoved, onValue, remove, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
   import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
 
   const firebaseConfig = {
@@ -242,6 +242,9 @@
     for (let i = 0; i < qty; i++) rolls.push(randomInt(sides));
     const sum = rolls.reduce((a, b) => a + b, 0);
     const total = sum + mod;
+    const nomeDigitado = nomeEl.value.trim();
+    const jogador = nomeDigitado || 'Anônimo';
+    localStorage.setItem('nomeJogador', nomeDigitado);
     const label = qty + 'd' + sides + (mod ? (mod > 0 ? '+' + mod : mod) : '');
 
     botao.classList.remove('rolling');
@@ -267,18 +270,16 @@
           rollsEl.appendChild(s);
         });
       }
+
+      // Salva só depois de mostrar o resultado, para o histórico não dar spoiler
+      push(rolagensRef, { jogador, label, total, rolls, criado: Date.now() })
+        .catch(err => { statusEl.textContent = 'Erro ao salvar: ' + err.message; });
     }, 300);
-
-    const nomeDigitado = nomeEl.value.trim();
-    const jogador = nomeDigitado || 'Anônimo';
-    localStorage.setItem('nomeJogador', nomeDigitado);
-
-    push(rolagensRef, { jogador, label, total, rolls, criado: Date.now() })
-      .catch(err => { statusEl.textContent = 'Erro ao salvar: ' + err.message; });
   }
 
-  function addLogItem(h) {
+  function addLogItem(id, h) {
     const li = document.createElement('li');
+    li.dataset.id = id;
     const quem = document.createElement('strong');
     quem.className = 'jogador';
     quem.textContent = (h.jogador || 'Anônimo') + ':';
@@ -294,8 +295,18 @@
     while (logEl.children.length > 30) logEl.removeChild(logEl.lastChild);
   }
 
-  onChildAdded(query(rolagensRef, limitToLast(30)), snap => {
-    addLogItem(snap.val());
+  const ultimasRolagens = query(rolagensRef, limitToLast(30));
+
+  onChildAdded(ultimasRolagens, snap => addLogItem(snap.key, snap.val()));
+
+  // Quando alguém limpa o histórico, as jogadas somem na tela de todo mundo
+  onChildRemoved(ultimasRolagens, snap => {
+    const li = [...logEl.children].find(item => item.dataset.id === snap.key);
+    if (li) li.remove();
+  });
+
+  // Avisa que conectou mesmo quando o histórico está vazio
+  onValue(ultimasRolagens, () => {
     statusEl.textContent = 'Conectado: histórico ao vivo';
   }, err => {
     statusEl.textContent = 'Erro de conexão: ' + err.message;
@@ -315,7 +326,8 @@
 
   document.getElementById('clear').onclick = () => {
     if (confirm('Apagar o histórico para toda a mesa?')) {
-      remove(rolagensRef).then(() => { logEl.innerHTML = ''; });
+      remove(rolagensRef)
+        .catch(err => { statusEl.textContent = 'Erro ao limpar: ' + err.message; });
     }
   };
 </script>

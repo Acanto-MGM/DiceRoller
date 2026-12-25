@@ -4,13 +4,15 @@ Aplicação web para rolagem de dados usada em mesas de RPG. A página permite e
 
 ## Funcionalidades
 
-- Dados disponíveis: d4, d6, d8, d10, d12 e d20.
+- Dados disponíveis: d4, d6, d8, d10, d12, d20 e d100.
 - Rolagem de 1 a 20 dados por vez.
 - Modificadores positivos e negativos.
 - Destaque visual para crítico natural e falha natural no d20.
 - Animação e efeito sonoro durante as rolagens.
+- Controle para ativar ou silenciar o som.
 - Histórico compartilhado da mesa em tempo real.
 - Histórico limitado aos últimos 30 registros.
+- Limpeza do histórico compartilhado com confirmação.
 - Nome do jogador salvo no navegador.
 - Temas claro e escuro, com suporte à preferência do sistema.
 - Design responsivo para celulares e computadores.
@@ -22,6 +24,7 @@ Aplicação web para rolagem de dados usada em mesas de RPG. A página permite e
 - JavaScript ES Modules
 - Web Crypto API (`crypto.getRandomValues`)
 - Firebase Realtime Database
+- Firebase App Check com reCAPTCHA Enterprise
 - Web Audio API
 
 ## Como executar
@@ -55,7 +58,18 @@ Para usar o seu próprio projeto:
 2. Adicione um aplicativo web ao projeto.
 3. Ative o Realtime Database.
 4. Substitua o objeto `firebaseConfig` em `index.html` pelas credenciais fornecidas pelo Firebase.
-5. Configure as regras de segurança do Realtime Database conforme o uso previsto.
+5. Configure o App Check no Firebase Console e cadastre o domínio do projeto como um provedor reCAPTCHA Enterprise.
+6. Substitua a chave do reCAPTCHA Enterprise no `ReCaptchaEnterpriseProvider` em `index.html`.
+7. Configure as regras de segurança do Realtime Database conforme o uso previsto.
+
+O projeto já possui inicialização do Firebase App Check com atualização automática dos tokens:
+
+```javascript
+initializeAppCheck(app, {
+  provider: new ReCaptchaEnterpriseProvider("SUA_CHAVE_RECAPTCHA_ENTERPRISE"),
+  isTokenAutoRefreshEnabled: true
+});
+```
 
 As rolagens são armazenadas no nó `rolagens` com os seguintes dados:
 
